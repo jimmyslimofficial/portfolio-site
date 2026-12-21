@@ -33,12 +33,12 @@ function App() {
   const [shareCopyState, setShareCopyState] = useState('idle');
 
   const contactButtonStyles = {
-    linkedin: 'border-blue-400/60 bg-blue-500/10 text-blue-500 shadow-blue-500/20 hover:bg-blue-500/15 hover:shadow-lg',
-    instagram: 'border-pink-400/60 bg-pink-500/10 text-pink-500 shadow-pink-500/20 hover:bg-pink-500/15 hover:shadow-lg',
-    resume: 'border-violet-400/60 bg-violet-500/10 text-violet-500 shadow-violet-500/20 hover:bg-violet-500/15 hover:shadow-lg',
-    email: 'border-cyan-400/60 bg-cyan-500/10 text-cyan-500 shadow-cyan-500/20 hover:bg-cyan-500/15 hover:shadow-lg',
-    phone: 'border-emerald-400/60 bg-emerald-500/10 text-emerald-500 shadow-emerald-500/20 hover:bg-emerald-500/15 hover:shadow-lg',
-    share: 'border-amber-400/60 bg-amber-500/10 text-amber-500 shadow-amber-500/20 hover:bg-amber-500/15 hover:shadow-lg',
+    linkedin: 'border-blue-600/70 text-blue-700 shadow-blue-500/10 hover:border-blue-600 hover:bg-blue-500/[0.04] hover:shadow-lg',
+    instagram: 'border-fuchsia-600/70 text-fuchsia-700 shadow-fuchsia-500/10 hover:border-fuchsia-600 hover:bg-fuchsia-500/[0.04] hover:shadow-lg',
+    resume: 'border-violet-600/70 text-violet-700 shadow-violet-500/10 hover:border-violet-600 hover:bg-violet-500/[0.04] hover:shadow-lg',
+    email: 'border-cyan-700/70 text-cyan-800 shadow-cyan-500/10 hover:border-cyan-700 hover:bg-cyan-500/[0.04] hover:shadow-lg',
+    phone: 'border-emerald-700/70 text-emerald-800 shadow-emerald-500/10 hover:border-emerald-700 hover:bg-emerald-500/[0.04] hover:shadow-lg',
+    share: 'border-amber-600/70 text-amber-700 shadow-amber-500/10 hover:border-amber-600 hover:bg-amber-500/[0.04] hover:shadow-lg',
   };
 
   const loadSavedProjects = async () => {
@@ -451,7 +451,7 @@ function App() {
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="relative max-w-6xl mx-auto"
         >
-          <p className="mb-5 font-mono text-[10px] uppercase tracking-[0.38em] opacity-55">Mechanical engineering · Design · Fabrication</p>
+          <p className="mb-5 text-[10px] uppercase tracking-[0.38em] opacity-55">Concept to reality</p>
           <h1 className="text-[clamp(3rem,7.2vw,7.25rem)] leading-[0.82] uppercase tracking-[-0.055em] mb-7">
             Qua'Tarious<br className="sm:hidden" /> <span className="whitespace-nowrap">A. Bowman</span>
           </h1>
@@ -539,10 +539,10 @@ function App() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 10 }}
-                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 bg-neutral-900 border border-neutral-800 shadow-2xl rounded-xl z-50 flex flex-col text-xs text-white overflow-hidden min-w-[140px]"
+                    className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 bg-[#f7f7f4] border border-black/10 text-[#171717] shadow-[0_18px_50px_rgba(23,23,23,0.14)] rounded-xl z-50 flex flex-col text-xs overflow-hidden min-w-[140px]"
                   >
-                    <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${email}`} target="_blank" rel="noreferrer" className="px-4 py-3 hover:bg-neutral-800 transition-colors border-b border-neutral-800/50 text-center font-medium">Open in Gmail</a>
-                    <a href={`https://outlook.live.com/owa/?path=/mail/action/compose&to=${email}`} target="_blank" rel="noreferrer" className="px-4 py-3 hover:bg-neutral-800 transition-colors text-center font-medium">Open in Outlook</a>
+                    <a href={`https://mail.google.com/mail/?view=cm&fs=1&to=${email}`} target="_blank" rel="noreferrer" className="px-4 py-3 hover:bg-black/[0.05] transition-colors border-b border-black/10 text-center font-medium">Open in Gmail</a>
+                    <a href={`https://outlook.live.com/owa/?path=/mail/action/compose&to=${email}`} target="_blank" rel="noreferrer" className="px-4 py-3 hover:bg-black/[0.05] transition-colors text-center font-medium">Open in Outlook</a>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -763,7 +763,7 @@ function App() {
                         <input 
                           value={p.title} 
                           onChange={(e) => updateProject(i, 'title', e.target.value)} 
-                          className="bg-black/30 border border-white/10 rounded-lg p-2 w-full text-base font-bold text-white focus:outline-none focus:border-current" 
+                          className="bg-white/80 border border-black/10 rounded-lg p-2 w-full text-base font-semibold text-[#171717] focus:outline-none focus:border-black/30" 
                           placeholder="Project Title"
                         />
                       </div>
@@ -774,7 +774,7 @@ function App() {
                         <textarea 
                           value={p.desc} 
                           onChange={(e) => updateProject(i, 'desc', e.target.value)} 
-                          className="bg-black/30 border border-white/10 rounded-lg p-2 w-full text-xs h-28 text-white focus:outline-none focus:border-current" 
+                          className="bg-white/80 border border-black/10 rounded-lg p-2 w-full text-xs h-28 text-[#171717] focus:outline-none focus:border-black/30" 
                           placeholder="Project Description"
                         />
                       </div>
@@ -785,7 +785,7 @@ function App() {
                         <input 
                           value={p.tags ? p.tags.join(', ') : ''} 
                           onChange={(e) => updateProject(i, 'tags', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} 
-                          className="bg-black/30 border border-white/10 rounded-lg p-2 w-full text-xs font-mono text-white focus:outline-none focus:border-current" 
+                          className="bg-white/80 border border-black/10 rounded-lg p-2 w-full text-xs font-mono text-[#171717] focus:outline-none focus:border-black/30" 
                           placeholder="SolidWorks, React, Mechanical"
                         />
                       </div>
@@ -793,7 +793,7 @@ function App() {
                       {/* Media Thumbnails Area */}
                       <div>
                         <label className="text-[10px] font-mono uppercase opacity-50 block mb-1">Media Assets</label>
-                        <div className="flex flex-wrap gap-2 border border-white/10 rounded-lg p-2 bg-black/10">
+                        <div className="flex flex-wrap gap-2 border border-black/10 rounded-lg p-2 bg-black/[0.035]">
                           {p.imgs?.map((img, imgIdx) => (
                             <div key={imgIdx} className="relative w-14 h-14 group/thumb rounded-md overflow-hidden border border-white/10">
                               <img src={img} className="w-full h-full object-cover" alt="Thumbnail" />
@@ -833,7 +833,7 @@ function App() {
                         {p.tags.map((tag, tIdx) => (
                           <span 
                             key={tIdx} 
-                            className="text-[9px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-white/70"
+                            className="text-[9px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/[0.04] border border-black/10 text-[#4a4a46]"
                           >
                             {tag}
                           </span>
@@ -874,7 +874,7 @@ function App() {
                 {projects[expandedIdx].tags && (
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {projects[expandedIdx].tags.map((tag, tIdx) => (
-                      <span key={tIdx} className="text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/5 border border-white/10">{tag}</span>
+                      <span key={tIdx} className="text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/[0.04] border border-black/10 text-[#4a4a46]">{tag}</span>
                     ))}
                   </div>
                 )}

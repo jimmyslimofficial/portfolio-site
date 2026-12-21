@@ -40,10 +40,8 @@ h1, h2, h3, button, a { font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-se
 #hero-contact-grid > div {
   width: 100%;
   justify-content: center;
-  border-color: rgba(23,23,23,0.14);
-  background: rgba(255,255,255,0.58);
-  color: #262626;
-  backdrop-filter: blur(16px);
+  background: transparent;
+  backdrop-filter: blur(12px);
 }
 
 .portfolio-card {
