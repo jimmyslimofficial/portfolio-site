@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import TechBackground from './TechBackground';
 import { verifyGithubAccess, uploadImageToGithub, publishProjectsJson } from './githubService';
 
 function App() {
   const [projects, setProjects] = useState([]);
   const [projectsLoaded, setProjectsLoaded] = useState(false);
-  const [themeIdx, setThemeIdx] = useState(0);
   const [isEditMode, setIsEditMode] = useState(false);
   const [expandedIdx, setExpandedIdx] = useState(null);
   const [viewingImage, setViewingImage] = useState(null); 
@@ -27,34 +25,114 @@ function App() {
   const emailMenuRef = useRef(null);
   const fileInputRef = useRef(null);
   const uploadTargetRef = useRef(null); // Use ref (not state) so the file handler reads it synchronously
+  const shareModalRef = useRef(null);
 
-  const themes = [
-    { name: 'Elegant Serif', classes: 'bg-stone-50 text-stone-900 font-serif', card: 'bg-white border border-stone-200 rounded-none shadow-sm', accent: 'text-stone-700', titleFont: 'font-bold tracking-tight', modalBg: 'bg-stone-50 text-stone-900 border border-stone-200' },
-    { name: 'Tech Demo', classes: 'bg-[#080b11] text-emerald-400 font-mono', card: 'bg-[#0f1420]/80 border border-emerald-500/20 backdrop-blur-md rounded-xl hover:border-emerald-400/50 transition-all duration-300', accent: 'text-emerald-300', titleFont: 'font-bold uppercase tracking-wider', modalBg: 'bg-[#0d121d] text-emerald-400 border border-emerald-500/35' },
-    { name: 'Modern Brutalist', classes: 'bg-zinc-100 text-zinc-950 font-sans', card: 'bg-white border-4 border-zinc-950 rounded-none shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:shadow-[10px_10px_0px_0px_rgba(0,0,0,1)] transition-all', accent: 'text-zinc-950 font-bold', titleFont: 'font-black uppercase tracking-tighter', modalBg: 'bg-zinc-100 text-zinc-950 border-4 border-zinc-950' },
-    { name: 'Midnight Glass', classes: 'bg-slate-950 text-slate-200 font-sans', card: 'bg-white/5 backdrop-blur-lg border border-white/10 rounded-3xl hover:border-white/20 hover:bg-white/10 transition-all duration-300', accent: 'text-sky-400', titleFont: 'font-light tracking-widest uppercase', modalBg: 'bg-slate-900/95 backdrop-blur-xl text-slate-200 border border-white/10' },
-    { name: 'Paper Minimalist', classes: 'bg-[#f4f1ea] text-[#2c2c2c] font-sans', card: 'bg-[#e9e6de] border-0 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300', accent: 'text-[#8b5e3c]', titleFont: 'font-medium tracking-tight', modalBg: 'bg-[#f4f1ea] text-[#2c2c2c] border border-stone-300' },
-    { name: 'Frutiger Aero', classes: 'bg-gradient-to-b from-sky-300 via-sky-100 to-emerald-100 text-sky-900 font-sans', card: 'bg-white/70 backdrop-blur-md border border-white/60 rounded-[2rem] shadow-lg shadow-sky-200/40 hover:shadow-xl hover:bg-white/80 transition-all duration-300', accent: 'text-blue-600 font-semibold', titleFont: 'font-extrabold tracking-tighter italic', modalBg: 'bg-white/95 text-sky-900 border border-white/70 shadow-2xl', bgAnimation: 'animate-pulse' },
-    { name: 'Y2K', classes: 'bg-fuchsia-600 text-yellow-300 font-mono', card: 'bg-black border-4 border-yellow-300 rounded-none shadow-[8px_8px_0px_0px_#fff] hover:shadow-[12px_12px_0px_0px_#fff] transition-all', accent: 'text-yellow-400 font-bold', titleFont: 'font-black tracking-widest uppercase', modalBg: 'bg-black text-yellow-300 border-4 border-yellow-300' }
-  ];
+  const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}${import.meta.env.BASE_URL || '/'}` : 'https://example.com';
+  const resumePdfUrl = `${import.meta.env.BASE_URL}resume.pdf`;
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [shareCopyState, setShareCopyState] = useState('idle');
 
-  const activeTheme = themes[themeIdx];
+  const contactButtonStyles = {
+    linkedin: 'border-blue-400/60 bg-blue-500/10 text-blue-500 shadow-blue-500/20 hover:bg-blue-500/15 hover:shadow-lg',
+    instagram: 'border-pink-400/60 bg-pink-500/10 text-pink-500 shadow-pink-500/20 hover:bg-pink-500/15 hover:shadow-lg',
+    resume: 'border-violet-400/60 bg-violet-500/10 text-violet-500 shadow-violet-500/20 hover:bg-violet-500/15 hover:shadow-lg',
+    email: 'border-cyan-400/60 bg-cyan-500/10 text-cyan-500 shadow-cyan-500/20 hover:bg-cyan-500/15 hover:shadow-lg',
+    phone: 'border-emerald-400/60 bg-emerald-500/10 text-emerald-500 shadow-emerald-500/20 hover:bg-emerald-500/15 hover:shadow-lg',
+    share: 'border-amber-400/60 bg-amber-500/10 text-amber-500 shadow-amber-500/20 hover:bg-amber-500/15 hover:shadow-lg',
+  };
+
+  const loadSavedProjects = async () => {
+    try {
+      const saved = localStorage.getItem('port_projects_v5');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch (error) {
+      console.warn('localStorage projects snapshot unreadable:', error);
+    }
+
+    try {
+      if ('indexedDB' in window) {
+        return await new Promise((resolve) => {
+          const request = indexedDB.open('portfolio-site-cache', 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('snapshots')) {
+              db.createObjectStore('snapshots');
+            }
+          };
+          request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction('snapshots', 'readonly');
+            const store = tx.objectStore('snapshots');
+            const getReq = store.get('projects');
+            getReq.onsuccess = () => {
+              const value = getReq.result;
+              if (Array.isArray(value) && value.length > 0) resolve(value);
+              else resolve(null);
+            };
+            getReq.onerror = () => resolve(null);
+          };
+          request.onerror = () => resolve(null);
+        });
+      }
+    } catch (error) {
+      console.warn('IndexedDB snapshot unavailable:', error);
+    }
+
+    return null;
+  };
+
+  const persistProjectsSnapshot = (nextProjects) => {
+    const payload = JSON.stringify(nextProjects);
+
+    try {
+      localStorage.setItem('port_projects_v5', payload);
+      return;
+    } catch (error) {
+      console.warn('localStorage quota exceeded; attempting IndexedDB fallback.', error);
+    }
+
+    try {
+      if ('indexedDB' in window) {
+        const request = indexedDB.open('portfolio-site-cache', 1);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('snapshots')) {
+            db.createObjectStore('snapshots');
+          }
+        };
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction('snapshots', 'readwrite');
+          const store = tx.objectStore('snapshots');
+          store.put(payload, 'projects');
+        };
+        request.onerror = () => {
+          sessionStorage.setItem('port_projects_v5_backup', payload);
+        };
+      } else {
+        sessionStorage.setItem('port_projects_v5_backup', payload);
+      }
+    } catch (fallbackError) {
+      console.warn('Snapshot fallback failed; last-resort session storage used.', fallbackError);
+      sessionStorage.setItem('port_projects_v5_backup', payload);
+    }
+  };
 
   // Load projects database
   useEffect(() => {
     const loadProjects = async () => {
       try {
-        const saved = localStorage.getItem('port_projects_v5');
+        const saved = await loadSavedProjects();
         if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setProjects(parsed);
-            setProjectsLoaded(true);
-            return;
-          }
+          setProjects(saved);
+          setProjectsLoaded(true);
+          return;
         }
 
-        const response = await fetch(`${import.meta.env.BASE_URL}projects.json`);
+        const response = await fetch(`${import.meta.env.BASE_URL}projects.json`, { cache: 'no-store' });
         if (!response.ok) throw new Error(`Failed to load projects.json: ${response.status}`);
 
         const data = await response.json();
@@ -73,14 +151,52 @@ function App() {
   // Save changes to localStorage for local persistence
   useEffect(() => {
     if (!projectsLoaded) return;
-    try {
-      localStorage.setItem('port_projects_v5', JSON.stringify(projects));
-    } catch (err) {
-      // Storage quota exceeded — base64 images are too large for localStorage.
-      // This is OK; the Publish to GitHub flow is the source of truth.
-      console.warn('localStorage quota exceeded; skipping local cache write.', err);
-    }
+    persistProjectsSnapshot(projects);
   }, [projects, projectsLoaded]);
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setActiveEmailMenu(null);
+        setShareModalOpen(false);
+        setExpandedIdx(null);
+        setViewingImage(null);
+        setShowGithubModal(false);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!shareModalOpen) return;
+    setShareCopyState('idle');
+
+    const focusable = shareModalRef.current?.querySelectorAll(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+    );
+    const first = focusable?.[0];
+    const last = focusable?.[focusable.length - 1];
+
+    first?.focus();
+
+    const handleTab = (event) => {
+      if (event.key !== 'Tab' || !focusable || focusable.length === 0) return;
+
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleTab);
+    return () => document.removeEventListener('keydown', handleTab);
+  }, [shareModalOpen]);
 
   // Click outside listener for email select menus
   useEffect(() => {
@@ -314,59 +430,50 @@ function App() {
   };
 
   return (
-    <div className={`min-h-screen transition-colors duration-500 relative ${activeTheme.classes}`}>
-      {/* Custom Particle background for high-tech themes */}
-      {(activeTheme.name === 'Tech Demo' || activeTheme.name === 'Midnight Glass') && <TechBackground />}
-
-      {/* Floating Top Control Deck */}
+    <div className="nothing-shell min-h-screen relative overflow-x-hidden bg-[#efefec] text-[#171717]">
+      {/* Fixed administration control */}
       <div className="fixed top-4 right-4 z-50 flex gap-2">
         <button 
-          onClick={() => setThemeIdx((p) => (p + 1) % themes.length)} 
-          className="px-4 py-2 bg-black/60 hover:bg-black/80 text-white rounded-full text-xs shadow-md backdrop-blur-md border border-white/10 transition-all hover:scale-105 active:scale-95"
-        >
-          Theme: {activeTheme.name}
-        </button>
-        <button 
           onClick={handleEditToggle} 
-          className={`px-4 py-2 rounded-full text-xs shadow-md border transition-all hover:scale-105 active:scale-95 text-white ${isEditMode ? 'bg-red-600 hover:bg-red-500 border-red-700' : 'bg-neutral-800 hover:bg-neutral-700 border-neutral-700'}`}
+          className={`px-3.5 py-2 rounded-full text-[11px] font-semibold shadow-md border transition-all hover:scale-[1.03] active:scale-95 text-white ${isEditMode ? 'bg-red-600/90 hover:bg-red-500 border-red-400/40' : 'bg-neutral-900/80 hover:bg-neutral-800 border-white/10'}`}
         >
           {isEditMode ? 'Exit Edit' : 'Edit Mode'}
         </button>
       </div>
 
-      {/* HERO SECTION */}
-      <section className="h-screen flex flex-col justify-center items-center text-center p-6 relative z-10" ref={emailMenuRef}>
+      <section className="min-h-[780px] h-[100svh] flex flex-col justify-center items-center text-center px-5 py-24 md:px-10 relative z-10 overflow-hidden" ref={emailMenuRef}>
+        <div className="absolute left-1/2 top-1/2 h-[28rem] w-[28rem] -translate-x-1/2 -translate-y-[58%] rounded-full border border-white/10 opacity-40 md:h-[38rem] md:w-[38rem]" />
+        <div className="absolute left-1/2 top-1/2 h-[20rem] w-[20rem] -translate-x-1/2 -translate-y-[58%] rounded-full border border-white/5 opacity-30 md:h-[28rem] md:w-[28rem]" />
+
         <motion.div
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8 }}
-          className="max-w-4xl mx-auto"
+          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+          className="relative max-w-6xl mx-auto"
         >
-          <h1 className={`text-5xl md:text-8xl uppercase tracking-tighter mb-4 ${activeTheme.titleFont}`}>
-            Qua'Tarious A. Bowman
+          <p className="mb-5 font-mono text-[10px] uppercase tracking-[0.38em] opacity-55">Mechanical engineering · Design · Fabrication</p>
+          <h1 className="text-[clamp(3rem,7.2vw,7.25rem)] leading-[0.82] uppercase tracking-[-0.055em] mb-7">
+            Qua'Tarious<br className="sm:hidden" /> <span className="whitespace-nowrap">A. Bowman</span>
           </h1>
-          <p className="text-xs md:text-sm italic mb-8 opacity-60">"Say that five times fast"</p>
-          <p className={`text-xl md:text-3xl font-light mb-2 tracking-wide ${activeTheme.accent}`}>
+          <p className="text-lg md:text-2xl font-light mb-2 tracking-wide text-[#3f4640]">
             B.S. Mechanical Engineering Student
           </p>
-          <p className="text-sm md:text-base font-mono mb-12 opacity-80">
-            Voted "This Eon's Coolest"
-          </p>
+          <p className="mt-5 text-sm font-semibold tracking-[0.14em] text-red-500">Send me.</p>
         </motion.div>
 
-        {/* Contact Links Floating Pills Grid */}
         <motion.div 
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1, delay: 0.4 }}
-          className="flex flex-wrap justify-center gap-4 max-w-3xl mx-auto text-sm"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
+          id="hero-contact-grid"
+          className="relative mt-10 grid w-full max-w-3xl grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3 text-sm"
         >
-          {/* LinkedIn */}
           <a 
             href="https://www.linkedin.com/in/jimmyslimofficial" 
             target="_blank" 
             rel="noreferrer" 
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-current bg-white/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:shadow-lg hover:shadow-blue-500/10 hover:text-blue-500"
+            aria-label="Visit my LinkedIn profile"
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${contactButtonStyles.linkedin}`}
           >
             <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
               <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
@@ -374,12 +481,12 @@ function App() {
             LinkedIn
           </a>
 
-          {/* Instagram */}
           <a 
             href="https://www.instagram.com/jimmyslimofficial" 
             target="_blank" 
             rel="noreferrer" 
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-current bg-white/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:shadow-lg hover:shadow-pink-500/10 hover:text-pink-500"
+            aria-label="Visit my Instagram profile"
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${contactButtonStyles.instagram}`}
           >
             <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
               <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.514 1.41 4.662 4.662.058 1.266.07 1.646.07 4.85s-.012 3.584-.07 4.85c-.148 3.252-1.41 4.514-4.662 4.662-1.266.058-1.646.07-4.85.07s-3.584-.012-4.85-.07c-3.252-.148-4.514-1.41-4.662-4.662-.058-1.266-.07-1.646-.07-4.85s.012-3.584.07-4.85c.148-3.252 1.41-4.514 4.662-4.662 1.266-.058 1.646-.07 4.85-.07m0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
@@ -387,28 +494,41 @@ function App() {
             Instagram
           </a>
 
-          {/* Resume */}
           <a 
-            href="https://resume-pink-three.vercel.app/" 
+            href={resumePdfUrl}
             target="_blank" 
             rel="noreferrer"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-current bg-white/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:shadow-lg hover:shadow-purple-500/10 hover:text-purple-500"
+            aria-label="Open my resume PDF"
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${contactButtonStyles.resume}`}
           >
             <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
               <path d="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/>
             </svg>
+            Resume PDF
+          </a>
+
+          <a 
+            href="https://resume-pink-three.vercel.app/" 
+            target="_blank" 
+            rel="noreferrer"
+            aria-label="Open my live resume portal"
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${contactButtonStyles.resume}`}
+          >
+            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-1.17.25-2.28.7-3.29L9 12v1c0 1.1.9 2 2 2v1.93zm6.9-2.53c-.26-.81-1-1.4-1.9-1.4h-1v-3c0-.55-.45-1-1-1H8V8h2c.55 0 1-.45 1-1V5h2c1.1 0 2-.9 2-2v-.4c2.89 1.36 5 4.2 5 7.4 0 2.08-.8 3.97-2.1 5.4z"/>
+            </svg>
             Resume Portal
           </a>
 
-          {/* Emails with Dropdowns */}
           {['bbqsepnu48@gmail.com', 'zvc8fd@virginia.edu'].map((email) => (
             <div key={email} className="relative">
               <button 
+                aria-label={`Email ${email}`}
                 onClick={(e) => { e.stopPropagation(); setActiveEmailMenu(activeEmailMenu === email ? null : email); }}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-current bg-white/5 backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:shadow-lg hover:text-cyan-500"
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${contactButtonStyles.email}`}
               >
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                  <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
+                  <path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 1.99 2H18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/>
                 </svg>
                 {email}
               </button>
@@ -429,8 +549,7 @@ function App() {
             </div>
           ))}
 
-          {/* Phone */}
-          <div className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-current bg-white/5 backdrop-blur-md text-emerald-500 hover:bg-emerald-500/5 transition-all">
+          <div className={`flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all ${contactButtonStyles.phone}`}>
             <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
               <path d="M6.62 10.79c1.44 2.82 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
             </svg>
@@ -439,12 +558,96 @@ function App() {
         </motion.div>
       </section>
 
+      <AnimatePresence>
+        {shareModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+            onClick={() => setShareModalOpen(false)}
+          >
+            <motion.div
+              ref={shareModalRef}
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.96 }}
+              transition={{ duration: 0.2 }}
+              className="relative w-full max-w-md rounded-2xl border border-amber-400/40 bg-slate-950/95 p-6 text-slate-100 shadow-2xl shadow-amber-500/20"
+              onClick={(event) => event.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="share-title"
+            >
+              <button
+                type="button"
+                aria-label="Close share dialog"
+                onClick={() => setShareModalOpen(false)}
+                className="absolute right-4 top-4 rounded-full border border-white/10 bg-white/5 px-2 py-1 text-xs text-slate-300 transition hover:bg-white/10"
+              >
+                ✕
+              </button>
+
+              <div className="mb-4 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/15 text-xl text-amber-400">🔗</div>
+                <div>
+                  <p className="text-xs uppercase tracking-[0.22em] text-amber-300">Share</p>
+                  <h3 id="share-title" className="text-xl font-semibold">Portfolio Link</h3>
+                </div>
+              </div>
+
+              <p className="mb-4 text-sm text-slate-300">
+                Send this to colleagues, recruiters, or friends and check back for updates.
+              </p>
+
+              <div className="mb-4 rounded-xl border border-white/10 bg-white/5 p-3 text-sm text-slate-200 break-all">
+                {shareUrl}
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(shareUrl);
+                      setShareCopyState('success');
+                      setTimeout(() => {
+                        setShareCopyState('idle');
+                        setShareModalOpen(false);
+                      }, 1200);
+                    } catch (error) {
+                      setShareCopyState('error');
+                      setTimeout(() => setShareCopyState('idle'), 2000);
+                    }
+                  }}
+                  className="flex-1 rounded-full bg-amber-400 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-300"
+                >
+                  {shareCopyState === 'success' ? 'Copied!' : shareCopyState === 'error' ? 'Try Again' : 'Copy Link'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShareModalOpen(false)}
+                  className="rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-200 transition hover:bg-white/10"
+                >
+                  Close
+                </button>
+              </div>
+
+              {shareCopyState === 'error' && (
+                <p className="mt-3 text-xs text-rose-300">Copy failed — select and copy the URL above manually.</p>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* PORTFOLIO GRID SECTION */}
-      <main className="max-w-7xl mx-auto p-6 md:p-12 relative z-10">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-16 border-b border-white/10 pb-6 gap-4">
+      <main className="relative z-10 mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-28">
+        <div className="mb-10 flex flex-col gap-5 border-b border-white/10 pb-8 md:flex-row md:items-end md:justify-between">
           <div>
-            <h2 className="text-4xl font-extrabold tracking-tight">Featured Projects</h2>
-            <p className="text-xs opacity-50 mt-1 font-mono uppercase">Engineering & Prototyping Registry</p>
+            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.32em] opacity-50">Selected work</p>
+            <h2 className="text-4xl font-extrabold tracking-[-0.04em] md:text-5xl">Featured Projects</h2>
+            <p className="mt-2 text-xs font-mono uppercase tracking-[0.16em] opacity-45">Engineering &amp; Prototyping Registry</p>
           </div>
           
           {isEditMode && (
@@ -476,7 +679,7 @@ function App() {
           )}
         </div>        
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
           {projects.map((p, i) => {
             const activeImgIdx = cardImgIdxs[i] || 0;
             const imgs = p.imgs || [];
@@ -491,7 +694,7 @@ function App() {
             };
 
             return (
-              <div key={i} className={`p-6 border relative group flex flex-col justify-between ${activeTheme.card}`}>
+              <div key={i} className={`portfolio-card ${i === 0 ? 'project-feature xl:col-span-2' : ''} p-5 md:p-6 border relative group flex flex-col justify-between`}>
                 {isEditMode && (
                   <button 
                     onClick={() => deleteProject(i)} 
@@ -504,7 +707,7 @@ function App() {
                 <div>
                   {/* Schematic Asset Cover Frame */}
                   <div 
-                    className="h-52 mb-6 relative flex items-center justify-center overflow-hidden rounded-xl bg-black/10 cursor-pointer group/image shadow-inner border border-white/5" 
+                    className={`${i === 0 ? 'h-[22rem] md:h-[28rem]' : 'h-60 md:h-64'} mb-6 relative flex items-center justify-center overflow-hidden rounded-[1.25rem] bg-[#e7e7e2] cursor-pointer group/image shadow-none border border-black/10`} 
                     onClick={() => !isEditMode && setExpandedIdx(i)}
                   >
                     {hasImages ? (
@@ -616,7 +819,7 @@ function App() {
                     </div>
                   ) : (
                     <div onClick={() => !isEditMode && setExpandedIdx(i)} className="cursor-pointer">
-                      <h3 className={`text-2xl mb-3 tracking-tight ${activeTheme.titleFont}`}>{p.title}</h3>
+                      <h3 className={`text-2xl md:text-3xl mb-3 tracking-[-0.035em] font-semibold`}>{p.title}</h3>
                       <p className="opacity-70 text-sm leading-relaxed mb-6 line-clamp-3">{p.desc}</p>
                     </div>
                   )}
@@ -662,7 +865,7 @@ function App() {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className={`w-full max-w-4xl p-6 md:p-10 rounded-2xl max-h-[90vh] overflow-y-auto ${activeTheme.modalBg}`} 
+            className={`w-full max-w-5xl p-6 md:p-10 rounded-[1.5rem] max-h-[90vh] overflow-y-auto bg-[#f7f7f4] text-[#171717] border border-black/10 shadow-2xl`} 
             onClick={e => e.stopPropagation()}
           >
             <div className="flex justify-between items-start mb-6 border-b border-white/10 pb-4">
@@ -848,6 +1051,17 @@ function App() {
         onChange={handleImageUpload} 
         accept="image/*" 
       />
+
+      {/* Floating Share Button */}
+      <button
+        type="button"
+        aria-label="Share my portfolio"
+        onClick={() => setShareModalOpen(true)}
+        className="fixed bottom-5 right-5 z-40 flex h-14 items-center gap-2 rounded-full border border-amber-300/70 bg-amber-400 px-4 text-sm font-bold text-slate-950 shadow-[0_12px_35px_rgba(251,191,36,0.38)] transition-all duration-300 hover:-translate-y-1 hover:bg-amber-300 active:translate-y-0 sm:h-12"
+      >
+        <span className="text-xl">🔗</span>
+        <span className="hidden sm:inline">Share</span>
+      </button>
     </div>
   );
 }
