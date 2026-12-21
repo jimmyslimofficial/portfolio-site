@@ -38,18 +38,6 @@
     ]
   },
   {
-    "title": "Virtual Work Station",
-    "desc": "-Created a Ready Player One-inspired VR headset harness and charging system for ease of access to virtual reality desktop studio, alongside 'infinite' battery life\n\n-Software stack (ALVR, Desktop+) custom downloaded for quality of life in multitasking environments\n\n-Cable setup utilizes vibration dampening geometry to reduce wear on desktop components",
-    "imgs": [
-      "images/img_virtual_work_st_4_0_1787773461065_4793.jpg",
-      "images/img_virtual_work_st_4_1_1787773462468_3025.jpg",
-      "images/img_virtual_work_st_4_2_1787773463547_7990.jpg"
-    ],
-    "tags": [
-      "jarvisHub"
-    ]
-  },
-  {
     "title": "Personal Portfolio Web Application",
     "desc": "-Interactive portfolio site utilizing React, Tailwind CSS, and Framer Motion for responsive design and fluid animations.\n\n-Theme-switchable UI with integrated content management capabilities for real-time project updates.\n\n-\"Edit Mode\" allows for administrative control and local data persistence via JSON export/import workflows.\n\n-Showcases engineering hardware projects and professional contact information",
     "imgs": [
