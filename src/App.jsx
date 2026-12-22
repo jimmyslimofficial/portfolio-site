@@ -9,6 +9,7 @@ function App() {
   const [expandedIdx, setExpandedIdx] = useState(null);
   const [viewingImage, setViewingImage] = useState(null); 
   const [cardImgIdxs, setCardImgIdxs] = useState({}); // Tracking active image index per card
+  const [hoveredProject, setHoveredProject] = useState(null);
   const [activeEmailMenu, setActiveEmailMenu] = useState(null);
   
   // GitHub Publishing States
@@ -31,6 +32,9 @@ function App() {
   const resumePdfUrl = `${import.meta.env.BASE_URL}resume.pdf`;
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [shareCopyState, setShareCopyState] = useState('idle');
+  const [resumePortalCopyState, setResumePortalCopyState] = useState('idle');
+  const [hasEnteredProjects, setHasEnteredProjects] = useState(false);
+  const carouselTouchStartRef = useRef(null);
 
   const contactButtonStyles = {
     linkedin: 'border-blue-600/70 text-blue-700 shadow-blue-500/10 hover:border-blue-600 hover:bg-blue-500/[0.04] hover:shadow-lg',
@@ -153,6 +157,25 @@ function App() {
     if (!projectsLoaded) return;
     persistProjectsSnapshot(projects);
   }, [projects, projectsLoaded]);
+
+  useEffect(() => {
+    if (!projectsLoaded || projects.length === 0) return;
+
+    const carouselTimer = window.setInterval(() => {
+      setCardImgIdxs((previous) => {
+        const next = { ...previous };
+        projects.forEach((project, index) => {
+          const images = project.imgs || [];
+          if (images.length > 1 && hoveredProject !== index) {
+            next[index] = ((previous[index] || 0) + 1) % images.length;
+          }
+        });
+        return next;
+      });
+    }, 4500);
+
+    return () => window.clearInterval(carouselTimer);
+  }, [projects, projectsLoaded, hoveredProject]);
 
   useEffect(() => {
     const handleKeyDown = (event) => {
@@ -463,6 +486,12 @@ function App() {
     const updateSectionMode = () => {
       const projectsSection = document.getElementById('projects');
       if (!projectsSection) return;
+      const scrollY = window.scrollY;
+      setHasEnteredProjects(scrollY > 16);
+      if (scrollY <= 16) {
+        setSectionMode('projects');
+        return;
+      }
       const rect = projectsSection.getBoundingClientRect().top;
       setSectionMode(rect <= window.innerHeight * 0.35 ? 'contact' : 'projects');
     };
@@ -472,12 +501,56 @@ function App() {
     return () => window.removeEventListener('scroll', updateSectionMode);
   }, []);
 
+  useEffect(() => {
+    if (hasEnteredProjects || expandedIdx !== null) return;
+
+    const preventScroll = (event) => event.preventDefault();
+    const preventScrollKeys = (event) => {
+      if (!['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)) return;
+      if (event.target.closest('button, a, input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+    };
+
+    window.addEventListener('wheel', preventScroll, { passive: false });
+    window.addEventListener('touchmove', preventScroll, { passive: false });
+    window.addEventListener('keydown', preventScrollKeys);
+    return () => {
+      window.removeEventListener('wheel', preventScroll);
+      window.removeEventListener('touchmove', preventScroll);
+      window.removeEventListener('keydown', preventScrollKeys);
+    };
+  }, [hasEnteredProjects, expandedIdx]);
+
   const scrollToNavigationTarget = () => {
     if (sectionMode === 'projects') {
+      setHasEnteredProjects(true);
       document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
-      document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  const copyResumePortalLink = async () => {
+    const portalUrl = 'https://resume-pink-three.vercel.app/';
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(portalUrl);
+      } else {
+        const input = document.createElement('textarea');
+        input.value = portalUrl;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        const copied = document.execCommand('copy');
+        input.remove();
+        if (!copied) throw new Error('Clipboard copy was denied');
+      }
+      setResumePortalCopyState('copied');
+    } catch (error) {
+      setResumePortalCopyState('error');
+    }
+    window.setTimeout(() => setResumePortalCopyState('idle'), 2200);
   };
 
   return (
@@ -558,18 +631,17 @@ function App() {
             Resume PDF
           </a>
 
-          <a 
-            href="https://resume-pink-three.vercel.app/" 
-            target="_blank" 
-            rel="noreferrer"
-            aria-label="Open my live resume portal"
+          <button
+            type="button"
+            onClick={copyResumePortalLink}
+            aria-label="Copy my live resume portal link"
             className={`flex items-center gap-2 px-5 py-2.5 rounded-full border backdrop-blur-md transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg ${contactButtonStyles.resume}`}
           >
-            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-1.17.25-2.28.7-3.29L9 12v1c0 1.1.9 2 2 2v1.93zm6.9-2.53c-.26-.81-1-1.4-1.9-1.4h-1v-3c0-.55-.45-1-1-1H8V8h2c.55 0 1-.45 1-1V5h2c1.1 0 2-.9 2-2v-.4c2.89 1.36 5 4.2 5 7.4 0 2.08-.8 3.97-2.1 5.4z"/>
             </svg>
-            Resume Portal
-          </a>
+            {resumePortalCopyState === 'copied' ? 'Link Copied!' : resumePortalCopyState === 'error' ? 'Copy Failed' : 'Resume Portal'}
+          </button>
 
           {['bbqsepnu48@gmail.com', 'zvc8fd@virginia.edu'].map((email) => (
             <div key={email} className="relative">
@@ -644,6 +716,8 @@ function App() {
                   initial={{ opacity: 0, y: 18 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.15 }}
+                  onMouseEnter={() => setHoveredProject(index)}
+                  onMouseLeave={() => setHoveredProject(null)}
                   className="group relative min-h-[31rem] overflow-hidden rounded-[1.25rem] border border-black/10 bg-white/55 p-5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_18px_50px_rgba(23,23,23,0.08)]"
                 >
                   {isEditMode && (
@@ -658,12 +732,27 @@ function App() {
                   >
                     <div className="relative mb-5 h-60 overflow-hidden rounded-[1rem] border border-black/10 bg-[#deded8]">
                       {imgs.length > 0 ? (
-                        <img src={imgs[activeIdx % imgs.length]} alt={`${project.title} project`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.035]" />
+                        <AnimatePresence mode="wait" initial={false}>
+                          <motion.img
+                            key={imgs[activeIdx % imgs.length]}
+                            src={imgs[activeIdx % imgs.length]}
+                            alt={`${project.title} project`}
+                            initial={{ opacity: 0, scale: 1.035 }}
+                            animate={{ opacity: 1, scale: 1.08 }}
+                            exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.45 } }}
+                            transition={{ opacity: { duration: 0.45 }, scale: { duration: 4.2, ease: 'linear' } }}
+                            className="absolute inset-0 h-full w-full object-cover"
+                          />
+                        </AnimatePresence>
                       ) : (
                         <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.18em] text-black/35">No visual assets</div>
                       )}
                       {imgs.length > 1 && (
-                        <div className="absolute bottom-3 right-3 rounded-full border border-black/10 bg-white/85 px-2 py-1 text-[9px] text-black/55">{(activeIdx % imgs.length) + 1}/{imgs.length}</div>
+                        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/40 bg-black/35 px-2.5 py-2 backdrop-blur-md">
+                          {imgs.map((_, imageIndex) => (
+                            <span key={imageIndex} className={`h-1.5 rounded-full transition-all duration-500 ${imageIndex === activeIdx % imgs.length ? 'w-5 bg-white' : 'w-1.5 bg-white/55'}`} />
+                          ))}
+                        </div>
                       )}
                     </div>
 
@@ -810,13 +899,16 @@ function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] overflow-hidden bg-[#efefec]/98 text-[#171717] backdrop-blur-xl"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/10 px-4 py-[max(1rem,env(safe-area-inset-top))] backdrop-blur-[2px]"
+            onClick={() => setExpandedIdx(null)}
           >
-            <div className="project-overlay-dots absolute inset-0 opacity-55" />
-            <button type="button" onClick={() => setExpandedIdx(null)} aria-label="Close project" className="absolute right-5 top-5 z-[100] rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-semibold shadow-sm"
-            >Close <span className="ml-1 opacity-45">ESC</span></button>
+            <div
+              className="project-window project-overlay-dots relative isolate mx-auto flex h-[88svh] w-full max-w-6xl flex-col overflow-hidden rounded-[1.5rem] border border-black/15 bg-[#efefec]/95 px-5 pb-5 pt-14 text-[#171717] shadow-[0_30px_100px_rgba(23,23,23,0.28)] backdrop-blur-xl md:h-[min(84svh,900px)] md:px-10 md:pb-8 md:pt-16"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <button type="button" onClick={() => setExpandedIdx(null)} aria-label="Close project" className="absolute right-4 top-4 z-[100] rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-semibold shadow-sm md:right-5 md:top-5"
+              >Close <span className="ml-1 opacity-45">ESC</span></button>
 
-            <div className="relative z-10 mx-auto flex h-full max-w-6xl flex-col px-5 pb-6 pt-16 md:px-10 md:pb-10 md:pt-20">
               <header className="flex shrink-0 items-end justify-between border-b border-black/10 pb-5">
                 <div>
                   <p className="mb-2 text-[10px] uppercase tracking-[0.32em] text-black/45">Project study · {(expandedIdx + 1).toString().padStart(2, '0')}</p>
@@ -827,8 +919,17 @@ function App() {
               <div
                 className="project-carousel-stage relative min-h-0 flex-1 cursor-n-resize overflow-hidden"
                 onWheel={(event) => {
-                  event.preventDefault();
+                  event.stopPropagation();
                   if (Math.abs(event.deltaY) >= 18) moveProjectCarousel(event.deltaY > 0 ? 1 : -1);
+                }}
+                onTouchStart={(event) => {
+                  carouselTouchStartRef.current = event.touches[0].clientY;
+                }}
+                onTouchEnd={(event) => {
+                  if (carouselTouchStartRef.current === null) return;
+                  const deltaY = event.changedTouches[0].clientY - carouselTouchStartRef.current;
+                  if (Math.abs(deltaY) > 40) moveProjectCarousel(deltaY < 0 ? 1 : -1);
+                  carouselTouchStartRef.current = null;
                 }}
               >
                 {(projects[expandedIdx]?.imgs || []).map((img, imgIdx) => {
@@ -864,7 +965,7 @@ function App() {
                 )}
               </div>
 
-              <div className="grid shrink-0 gap-4 border-t border-black/10 pt-5 md:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)]">
+              <div className="grid min-h-0 max-h-[28%] shrink-0 gap-4 overflow-y-auto border-t border-black/10 pt-4 md:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)] md:pt-5">
                 <p className="text-[10px] uppercase tracking-[0.28em] text-black/45">Project profile</p>
                 <p className="max-w-3xl whitespace-pre-wrap text-sm leading-[1.75] text-black/70 md:text-base">{projects[expandedIdx]?.desc}</p>
               </div>
@@ -875,17 +976,19 @@ function App() {
 
       <motion.button
         type="button"
-        aria-label={sectionMode === 'projects' ? 'Scroll to projects' : 'Scroll to contact'}
+        aria-label={sectionMode === 'projects' ? 'Scroll to projects' : 'Return to top'}
         onClick={scrollToNavigationTarget}
         initial={false}
         animate={sectionMode === 'projects'
-          ? { left: '50%', top: 'auto', bottom: 18, x: '-50%', y: 0 }
-          : { left: '50%', top: 14, bottom: 'auto', x: '-50%', y: 0 }}
+          ? { left: '50%', top: 'auto', bottom: 8, x: '-50%', y: 0 }
+          : { left: '50%', top: 8, bottom: 'auto', x: '-50%', y: 0 }}
         transition={{ type: 'spring', stiffness: 220, damping: 24 }}
-        className="section-nav-button fixed z-[60] flex h-12 items-center gap-2 rounded-full border border-black/10 bg-[#f7f7f4]/95 px-5 text-xs font-semibold tracking-[0.08em] text-[#171717] shadow-[0_14px_40px_rgba(23,23,23,0.16)] backdrop-blur-xl"
+        className="section-nav-button fixed z-[60] flex flex-col items-center justify-center gap-0.5 px-4 py-1 text-sm font-semibold tracking-[0.12em] text-[#171717]"
       >
-        <span className="flex h-2 w-2 rounded-full bg-red-500 section-nav-dot" />
-        {sectionMode === 'projects' ? 'Projects' : 'Contact'}
+        <span>{sectionMode === 'projects' ? 'Projects' : 'Contact'}</span>
+        <svg aria-hidden="true" viewBox="0 0 16 9" className={`h-2.5 w-4 fill-none stroke-current stroke-[2] ${sectionMode === 'projects' ? 'translate-y-0' : 'rotate-180'}`}>
+          <path d="m1 1 7 7 7-7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </motion.button>
     </div>
   );

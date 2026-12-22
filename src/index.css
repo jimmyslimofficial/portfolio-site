@@ -18,6 +18,17 @@
   50% { transform: scale(1.18); box-shadow: 0 0 0 7px rgba(239,68,68,0); }
 }
 
+@keyframes wordAura {
+  0%, 100% {
+    text-shadow: 0 0 6px rgba(239,68,68,0.24), 0 0 15px rgba(239,68,68,0.12);
+    filter: drop-shadow(0 0 4px rgba(239,68,68,0.16));
+  }
+  50% {
+    text-shadow: 0 0 10px rgba(239,68,68,0.65), 0 0 26px rgba(239,68,68,0.32);
+    filter: drop-shadow(0 0 9px rgba(239,68,68,0.36));
+  }
+}
+
 html { scroll-behavior: smooth; }
 
 body {
@@ -41,8 +52,6 @@ h1, h2, h3, button, a { font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-se
   z-index: 1;
   background: linear-gradient(135deg, rgba(255,255,255,0.78), rgba(239,239,236,0.35));
 }
-
-.nothing-shell > * { position: relative; }
 
 ::selection { background: rgba(239, 68, 68, 0.24); }
 
@@ -91,7 +100,7 @@ h1, h2, h3, button, a { font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-se
 
 .project-carousel-stage {
   perspective: 1200px;
-  touch-action: pan-y;
+  touch-action: none;
 }
 
 .project-carousel-stage::before,
@@ -116,7 +125,8 @@ h1, h2, h3, button, a { font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-se
 }
 
 .section-nav-button {
-  animation: sectionFloat 2.8s ease-in-out infinite;
+  will-change: transform, filter;
+  animation: wordAura 2.4s ease-in-out infinite;
 }
 
 .section-nav-dot {
