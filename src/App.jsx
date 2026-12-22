@@ -457,6 +457,29 @@ function App() {
     e.target.value = '';
   };
 
+  const [sectionMode, setSectionMode] = useState('projects');
+
+  useEffect(() => {
+    const updateSectionMode = () => {
+      const projectsSection = document.getElementById('projects');
+      if (!projectsSection) return;
+      const rect = projectsSection.getBoundingClientRect().top;
+      setSectionMode(rect <= window.innerHeight * 0.35 ? 'contact' : 'projects');
+    };
+
+    updateSectionMode();
+    window.addEventListener('scroll', updateSectionMode, { passive: true });
+    return () => window.removeEventListener('scroll', updateSectionMode);
+  }, []);
+
+  const scrollToNavigationTarget = () => {
+    if (sectionMode === 'projects') {
+      document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   return (
     <div className="nothing-shell min-h-screen relative overflow-x-hidden bg-[#efefec] text-[#171717]">
       {/* Fixed administration control */}
@@ -586,6 +609,89 @@ function App() {
         </motion.div>
       </section>
 
+      <main id="projects" className="relative z-10 mx-auto min-h-screen max-w-7xl px-5 py-24 md:px-10 md:py-32">
+        <div className="mb-10 flex items-end justify-between border-b border-black/10 pb-7">
+          <div>
+            <p className="mb-3 text-[10px] uppercase tracking-[0.32em] text-black/45">Selected work</p>
+            <h2 className="text-4xl font-semibold tracking-[-0.05em] md:text-6xl">Projects</h2>
+          </div>
+          <p className="hidden text-xs uppercase tracking-[0.18em] text-black/40 md:block">Engineering &amp; fabrication</p>
+        </div>
+
+        {isEditMode && (
+          <div className="mb-6 flex flex-wrap gap-2">
+            <button type="button" onClick={addProject} className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white">+ Add project</button>
+            <button type="button" onClick={handlePublishToGithub} className="rounded-full bg-sky-600 px-4 py-2 text-xs font-semibold text-white">Publish to GitHub</button>
+            <button type="button" onClick={exportData} className="rounded-full bg-orange-500 px-4 py-2 text-xs font-semibold text-white">Export JSON</button>
+            <label className="cursor-pointer rounded-full bg-violet-600 px-4 py-2 text-xs font-semibold text-white">
+              Import JSON
+              <input type="file" onChange={importData} className="hidden" accept=".json" />
+            </label>
+          </div>
+        )}
+
+        {projects.length === 0 ? (
+          <div className="rounded-[1.25rem] border border-dashed border-black/15 py-24 text-center text-sm text-black/45">No project records loaded.</div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {projects.map((project, index) => {
+              const imgs = project.imgs || [];
+              const activeIdx = cardImgIdxs[index] || 0;
+
+              return (
+                <motion.article
+                  key={`${project.title}-${index}`}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  className="group relative min-h-[31rem] overflow-hidden rounded-[1.25rem] border border-black/10 bg-white/55 p-5 backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-black/20 hover:shadow-[0_18px_50px_rgba(23,23,23,0.08)]"
+                >
+                  {isEditMode && (
+                    <button type="button" onClick={() => deleteProject(index)} className="absolute right-3 top-3 z-20 rounded-full bg-red-600 px-2 py-1 text-[10px] font-semibold text-white">Remove</button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => openProjectOverlay(index)}
+                    className="block w-full text-left"
+                    aria-label={`Open ${project.title}`}
+                  >
+                    <div className="relative mb-5 h-60 overflow-hidden rounded-[1rem] border border-black/10 bg-[#deded8]">
+                      {imgs.length > 0 ? (
+                        <img src={imgs[activeIdx % imgs.length]} alt={`${project.title} project`} className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.035]" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-xs uppercase tracking-[0.18em] text-black/35">No visual assets</div>
+                      )}
+                      {imgs.length > 1 && (
+                        <div className="absolute bottom-3 right-3 rounded-full border border-black/10 bg-white/85 px-2 py-1 text-[9px] text-black/55">{(activeIdx % imgs.length) + 1}/{imgs.length}</div>
+                      )}
+                    </div>
+
+                    <div className="mb-4 flex items-start justify-between gap-4">
+                      <div>
+                        <p className="mb-2 text-[9px] uppercase tracking-[0.22em] text-black/40">Project {(index + 1).toString().padStart(2, '0')}</p>
+                        <h3 className="text-2xl font-semibold tracking-[-0.035em]">{project.title}</h3>
+                      </div>
+                      <span className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 text-lg transition-transform duration-300 group-hover:rotate-[-45deg]">↗</span>
+                    </div>
+
+                    <p className="line-clamp-3 text-sm leading-[1.65] text-black/55">{project.desc}</p>
+
+                    {project.tags?.length > 0 && (
+                      <div className="mt-5 flex flex-wrap gap-2">
+                        {project.tags.slice(0, 4).map((tag, tagIndex) => (
+                          <span key={`${tag}-${tagIndex}`} className="rounded-full border border-black/10 bg-black/[0.025] px-2.5 py-1 text-[9px] uppercase tracking-[0.12em] text-black/55">{tag}</span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                </motion.article>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
       <AnimatePresence>
         {shareModalOpen && (
           <motion.div
@@ -697,6 +803,90 @@ function App() {
         <span className="text-xl">🔗</span>
         <span className="hidden sm:inline">Share</span>
       </button>
+
+      <AnimatePresence>
+        {expandedIdx !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] overflow-hidden bg-[#efefec]/98 text-[#171717] backdrop-blur-xl"
+          >
+            <div className="project-overlay-dots absolute inset-0 opacity-55" />
+            <button type="button" onClick={() => setExpandedIdx(null)} aria-label="Close project" className="absolute right-5 top-5 z-[100] rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-semibold shadow-sm"
+            >Close <span className="ml-1 opacity-45">ESC</span></button>
+
+            <div className="relative z-10 mx-auto flex h-full max-w-6xl flex-col px-5 pb-6 pt-16 md:px-10 md:pb-10 md:pt-20">
+              <header className="flex shrink-0 items-end justify-between border-b border-black/10 pb-5">
+                <div>
+                  <p className="mb-2 text-[10px] uppercase tracking-[0.32em] text-black/45">Project study · {(expandedIdx + 1).toString().padStart(2, '0')}</p>
+                  <h2 className="text-3xl font-semibold tracking-[-0.045em] md:text-5xl">{projects[expandedIdx]?.title}</h2>
+                </div>
+              </header>
+
+              <div
+                className="project-carousel-stage relative min-h-0 flex-1 cursor-n-resize overflow-hidden"
+                onWheel={(event) => {
+                  event.preventDefault();
+                  if (Math.abs(event.deltaY) >= 18) moveProjectCarousel(event.deltaY > 0 ? 1 : -1);
+                }}
+              >
+                {(projects[expandedIdx]?.imgs || []).map((img, imgIdx) => {
+                  const activeIdx = cardImgIdxs[expandedIdx] || 0;
+                  const length = projects[expandedIdx].imgs.length;
+                  const offset = (imgIdx - activeIdx + length) % length;
+                  const relativeOffset = offset > length / 2 ? offset - length : offset;
+                  const isActive = relativeOffset === 0;
+                  const distance = Math.abs(relativeOffset);
+
+                  return (
+                    <motion.button
+                      type="button"
+                      key={`${img}-${imgIdx}`}
+                      onClick={() => setCardImgIdxs(prev => ({ ...prev, [expandedIdx]: imgIdx }))
+                      }
+                      initial={false}
+                      animate={{ y: relativeOffset * 150, scale: isActive ? 1 : 0.82 - distance * 0.04, opacity: distance > 2 ? 0 : isActive ? 1 : 0.42, filter: isActive ? 'blur(0px)' : 'blur(3px)', zIndex: 20 - distance }}
+                      transition={{ type: 'spring', stiffness: 220, damping: 28 }}
+                      className="absolute left-1/2 top-1/2 h-[58%] w-[76%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[1.25rem] border border-black/10 bg-[#d9d9d4] shadow-[0_24px_70px_rgba(23,23,23,0.16)] md:h-[68%] md:w-[68%]"
+                    >
+                      <img src={img} alt={`${projects[expandedIdx].title} view ${imgIdx + 1}`} className="h-full w-full object-cover" />
+                    </motion.button>
+                  );
+                })}
+
+                {projects[expandedIdx]?.imgs?.length > 1 && (
+                  <div className="absolute bottom-3 right-1 z-30 flex flex-col items-center gap-2 md:right-3">
+                    <button type="button" onClick={() => moveProjectCarousel(-1)} aria-label="Previous image" className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/85 shadow-sm">↑</button>
+                    <span className="rounded-full border border-black/10 bg-white/85 px-2 py-1 text-[9px] tabular-nums text-black/55">{(cardImgIdxs[expandedIdx] || 0) + 1}/{projects[expandedIdx].imgs.length}</span>
+                    <button type="button" onClick={() => moveProjectCarousel(1)} aria-label="Next image" className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/85 shadow-sm">↓</button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid shrink-0 gap-4 border-t border-black/10 pt-5 md:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)]">
+                <p className="text-[10px] uppercase tracking-[0.28em] text-black/45">Project profile</p>
+                <p className="max-w-3xl whitespace-pre-wrap text-sm leading-[1.75] text-black/70 md:text-base">{projects[expandedIdx]?.desc}</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <motion.button
+        type="button"
+        aria-label={sectionMode === 'projects' ? 'Scroll to projects' : 'Scroll to contact'}
+        onClick={scrollToNavigationTarget}
+        initial={false}
+        animate={sectionMode === 'projects'
+          ? { left: '50%', top: 'auto', bottom: 18, x: '-50%', y: 0 }
+          : { left: '50%', top: 14, bottom: 'auto', x: '-50%', y: 0 }}
+        transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+        className="section-nav-button fixed z-[60] flex h-12 items-center gap-2 rounded-full border border-black/10 bg-[#f7f7f4]/95 px-5 text-xs font-semibold tracking-[0.08em] text-[#171717] shadow-[0_14px_40px_rgba(23,23,23,0.16)] backdrop-blur-xl"
+      >
+        <span className="flex h-2 w-2 rounded-full bg-red-500 section-nav-dot" />
+        {sectionMode === 'projects' ? 'Projects' : 'Contact'}
+      </motion.button>
     </div>
   );
 }
