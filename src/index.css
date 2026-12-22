@@ -133,6 +133,12 @@ h1, h2, h3, button, a { font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-se
   animation: navDotPulse 2.2s ease-out infinite;
 }
 
+.project-text-scroll {
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (max-width: 639px) {
   #hero-contact-grid { max-height: 18rem; }
   .portfolio-card, .project-feature { min-height: 31rem; }

@@ -172,7 +172,7 @@ function App() {
         });
         return next;
       });
-    }, 4500);
+    }, 6000);
 
     return () => window.clearInterval(carouselTimer);
   }, [projects, projectsLoaded, hoveredProject]);
@@ -187,11 +187,11 @@ function App() {
         setShowGithubModal(false);
       }
 
-      if (expandedIdx !== null && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      if (expandedIdx !== null && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
         event.preventDefault();
         const imgs = projects[expandedIdx]?.imgs || [];
         if (imgs.length < 2) return;
-        const direction = event.key === 'ArrowUp' ? -1 : 1;
+        const direction = event.key === 'ArrowLeft' ? -1 : 1;
         setCardImgIdxs(prev => {
           const current = prev[expandedIdx] || 0;
           return { ...prev, [expandedIdx]: (current + direction + imgs.length) % imgs.length };
@@ -553,6 +553,17 @@ function App() {
     window.setTimeout(() => setResumePortalCopyState('idle'), 2200);
   };
 
+  useEffect(() => {
+    if (expandedIdx === null) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [expandedIdx]);
+
   return (
     <div className="nothing-shell min-h-screen relative overflow-x-hidden bg-[#efefec] text-[#171717]">
       {/* Fixed administration control */}
@@ -737,10 +748,11 @@ function App() {
                             key={imgs[activeIdx % imgs.length]}
                             src={imgs[activeIdx % imgs.length]}
                             alt={`${project.title} project`}
-                            initial={{ opacity: 0, scale: 1.035 }}
-                            animate={{ opacity: 1, scale: 1.08 }}
-                            exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.45 } }}
-                            transition={{ opacity: { duration: 0.45 }, scale: { duration: 4.2, ease: 'linear' } }}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0, transition: { duration: 0.18 } }}
+                            transition={{ duration: 0.18, ease: 'easeOut' }}
+                            loading="lazy"
                             className="absolute inset-0 h-full w-full object-cover"
                           />
                         </AnimatePresence>
@@ -903,7 +915,7 @@ function App() {
             onClick={() => setExpandedIdx(null)}
           >
             <div
-              className="project-window project-overlay-dots relative isolate mx-auto flex h-[88svh] w-full max-w-6xl flex-col overflow-hidden rounded-[1.5rem] border border-black/15 bg-[#efefec]/95 px-5 pb-5 pt-14 text-[#171717] shadow-[0_30px_100px_rgba(23,23,23,0.28)] backdrop-blur-xl md:h-[min(84svh,900px)] md:px-10 md:pb-8 md:pt-16"
+              className="project-window project-overlay-dots relative isolate mx-auto flex h-[94svh] w-[min(96vw,1180px)] flex-col overflow-hidden rounded-[1.5rem] border border-black/15 bg-[#efefec]/95 px-5 pb-5 pt-14 text-[#171717] shadow-[0_30px_100px_rgba(23,23,23,0.28)] backdrop-blur-xl md:h-[92svh] md:px-8 md:pb-7 md:pt-16"
               onClick={(event) => event.stopPropagation()}
             >
               <button type="button" onClick={() => setExpandedIdx(null)} aria-label="Close project" className="absolute right-4 top-4 z-[100] rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-semibold shadow-sm md:right-5 md:top-5"
@@ -917,55 +929,67 @@ function App() {
               </header>
 
               <div
-                className="project-carousel-stage relative min-h-0 flex-1 cursor-n-resize overflow-hidden"
-                onWheel={(event) => {
-                  event.stopPropagation();
-                  if (Math.abs(event.deltaY) >= 18) moveProjectCarousel(event.deltaY > 0 ? 1 : -1);
-                }}
+                className="project-carousel-stage relative min-h-0 flex-1 cursor-default overflow-hidden"
                 onTouchStart={(event) => {
-                  carouselTouchStartRef.current = event.touches[0].clientY;
+                  carouselTouchStartRef.current = event.touches[0].clientX;
                 }}
                 onTouchEnd={(event) => {
                   if (carouselTouchStartRef.current === null) return;
-                  const deltaY = event.changedTouches[0].clientY - carouselTouchStartRef.current;
-                  if (Math.abs(deltaY) > 40) moveProjectCarousel(deltaY < 0 ? 1 : -1);
+                  const deltaX = event.changedTouches[0].clientX - carouselTouchStartRef.current;
+                  if (Math.abs(deltaX) > 40) moveProjectCarousel(deltaX < 0 ? 1 : -1);
                   carouselTouchStartRef.current = null;
                 }}
               >
-                {(projects[expandedIdx]?.imgs || []).map((img, imgIdx) => {
-                  const activeIdx = cardImgIdxs[expandedIdx] || 0;
-                  const length = projects[expandedIdx].imgs.length;
-                  const offset = (imgIdx - activeIdx + length) % length;
-                  const relativeOffset = offset > length / 2 ? offset - length : offset;
-                  const isActive = relativeOffset === 0;
-                  const distance = Math.abs(relativeOffset);
-
-                  return (
-                    <motion.button
-                      type="button"
+                <AnimatePresence initial={false} mode="popLayout">
+                  {(projects[expandedIdx]?.imgs || []).slice(cardImgIdxs[expandedIdx] || 0, (cardImgIdxs[expandedIdx] || 0) + 1).map((img, imgIdx) => (
+                    <motion.div
                       key={`${img}-${imgIdx}`}
-                      onClick={() => setCardImgIdxs(prev => ({ ...prev, [expandedIdx]: imgIdx }))
-                      }
-                      initial={false}
-                      animate={{ y: relativeOffset * 150, scale: isActive ? 1 : 0.82 - distance * 0.04, opacity: distance > 2 ? 0 : isActive ? 1 : 0.42, filter: isActive ? 'blur(0px)' : 'blur(3px)', zIndex: 20 - distance }}
-                      transition={{ type: 'spring', stiffness: 220, damping: 28 }}
-                      className="absolute left-1/2 top-1/2 h-[58%] w-[76%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[1.25rem] border border-black/10 bg-[#d9d9d4] shadow-[0_24px_70px_rgba(23,23,23,0.16)] md:h-[68%] md:w-[68%]"
+                      initial={{ opacity: 0, x: 18, scale: 0.985 }}
+                      animate={{ opacity: 1, x: 0, scale: 1 }}
+                      exit={{ opacity: 0, x: -18, scale: 0.985 }}
+                      transition={{ duration: 0.18, ease: 'easeOut' }}
+                      className="absolute left-1/2 top-1/2 h-[82%] w-[82%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[1.25rem] border border-black/10 bg-[#d9d9d4] shadow-[0_24px_70px_rgba(23,23,23,0.16)] md:h-[78%] md:w-[78%]"
                     >
-                      <img src={img} alt={`${projects[expandedIdx].title} view ${imgIdx + 1}`} className="h-full w-full object-cover" />
-                    </motion.button>
-                  );
-                })}
+                      <img src={img} alt={`${projects[expandedIdx].title} project image`} className="h-full w-full object-cover" loading="lazy" />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
 
                 {projects[expandedIdx]?.imgs?.length > 1 && (
-                  <div className="absolute bottom-3 right-1 z-30 flex flex-col items-center gap-2 md:right-3">
-                    <button type="button" onClick={() => moveProjectCarousel(-1)} aria-label="Previous image" className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/85 shadow-sm">↑</button>
-                    <span className="rounded-full border border-black/10 bg-white/85 px-2 py-1 text-[9px] tabular-nums text-black/55">{(cardImgIdxs[expandedIdx] || 0) + 1}/{projects[expandedIdx].imgs.length}</span>
-                    <button type="button" onClick={() => moveProjectCarousel(1)} aria-label="Next image" className="flex h-9 w-9 items-center justify-center rounded-full border border-black/10 bg-white/85 shadow-sm">↓</button>
-                  </div>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => moveProjectCarousel(-1)}
+                      aria-label="Previous image"
+                      className="absolute left-3 top-1/2 z-40 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white/90 text-xl shadow-lg transition hover:scale-105 md:left-5"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveProjectCarousel(1)}
+                      aria-label="Next image"
+                      className="absolute right-3 top-1/2 z-40 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-black/10 bg-white/90 text-xl shadow-lg transition hover:scale-105 md:right-5"
+                    >
+                      →
+                    </button>
+                    <div className="absolute bottom-3 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-black/10 bg-white/90 px-3 py-2 shadow-sm">
+                      {projects[expandedIdx].imgs.map((_, imgIdx) => (
+                        <button
+                          key={imgIdx}
+                          type="button"
+                          aria-label={`View image ${imgIdx + 1}`}
+                          onClick={() => setCardImgIdxs(prev => ({ ...prev, [expandedIdx]: imgIdx }))
+                          }
+                          className={`h-2 rounded-full transition-all ${imgIdx === (cardImgIdxs[expandedIdx] || 0) ? 'w-6 bg-red-500' : 'w-2 bg-black/20'}`}
+                        />
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
 
-              <div className="grid min-h-0 max-h-[28%] shrink-0 gap-4 overflow-y-auto border-t border-black/10 pt-4 md:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)] md:pt-5">
+              <div className="project-text-scroll grid min-h-0 max-h-[30%] shrink-0 gap-4 overflow-y-auto overscroll-contain border-t border-black/10 pt-4 md:grid-cols-[minmax(0,0.65fr)_minmax(0,1.35fr)] md:pt-5">
                 <p className="text-[10px] uppercase tracking-[0.28em] text-black/45">Project profile</p>
                 <p className="max-w-3xl whitespace-pre-wrap text-sm leading-[1.75] text-black/70 md:text-base">{projects[expandedIdx]?.desc}</p>
               </div>
