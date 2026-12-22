@@ -74,6 +74,37 @@ h1, h2, h3, button, a { font-family: 'DM Sans', 'Helvetica Neue', Arial, sans-se
   background-clip: padding-box;
 }
 
+.project-overlay-dots {
+  background-image: radial-gradient(circle at 1px 1px, rgba(23,23,23,0.13) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+
+.project-carousel-stage {
+  perspective: 1200px;
+  touch-action: pan-y;
+}
+
+.project-carousel-stage::before,
+.project-carousel-stage::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  z-index: 30;
+  height: 70px;
+  pointer-events: none;
+}
+
+.project-carousel-stage::before {
+  top: 0;
+  background: linear-gradient(to bottom, rgba(239,239,236,0.95), transparent);
+}
+
+.project-carousel-stage::after {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(239,239,236,0.95), transparent);
+}
+
 @media (max-width: 639px) {
   #hero-contact-grid { max-height: 18rem; }
   .portfolio-card, .project-feature { min-height: 31rem; }

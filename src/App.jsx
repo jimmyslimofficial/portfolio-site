@@ -163,11 +163,22 @@ function App() {
         setViewingImage(null);
         setShowGithubModal(false);
       }
+
+      if (expandedIdx !== null && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        const imgs = projects[expandedIdx]?.imgs || [];
+        if (imgs.length < 2) return;
+        const direction = event.key === 'ArrowUp' ? -1 : 1;
+        setCardImgIdxs(prev => {
+          const current = prev[expandedIdx] || 0;
+          return { ...prev, [expandedIdx]: (current + direction + imgs.length) % imgs.length };
+        });
+      }
     };
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [expandedIdx, projects]);
 
   useEffect(() => {
     if (!shareModalOpen) return;
@@ -208,6 +219,23 @@ function App() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  const openProjectOverlay = (idx) => {
+    setCardImgIdxs(prev => ({ ...prev, [idx]: 0 }));
+    setExpandedIdx(idx);
+  };
+
+  const moveProjectCarousel = (direction) => {
+    if (expandedIdx === null) return;
+    const imgs = projects[expandedIdx]?.imgs || [];
+    if (imgs.length < 2) return;
+
+    setCardImgIdxs(prev => {
+      const current = prev[expandedIdx] || 0;
+      const next = (current + direction + imgs.length) % imgs.length;
+      return { ...prev, [expandedIdx]: next };
+    });
+  };
 
   // Handle updates to specific project fields
   const updateProject = (idx, field, val) => {
@@ -640,399 +668,6 @@ function App() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {/* PORTFOLIO GRID SECTION */}
-      <main className="relative z-10 mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-28">
-        <div className="mb-10 flex flex-col gap-5 border-b border-white/10 pb-8 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.32em] opacity-50">Selected work</p>
-            <h2 className="text-4xl font-extrabold tracking-[-0.04em] md:text-5xl">Featured Projects</h2>
-            <p className="mt-2 text-xs font-mono uppercase tracking-[0.16em] opacity-45">Engineering &amp; Prototyping Registry</p>
-          </div>
-          
-          {isEditMode && (
-            <div className="flex flex-wrap gap-2">
-              <button 
-                onClick={addProject} 
-                className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-full font-bold transition-all shadow-lg hover:scale-105"
-              >
-                + Add Project
-              </button>
-
-              <button 
-                onClick={handlePublishToGithub} 
-                className="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-full font-bold transition-all shadow-lg hover:scale-105 flex items-center gap-1"
-              >
-                <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
-                  <path d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.603-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.831.092-.646.35-1.086.636-1.336-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.579.688.481C19.137 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"/>
-                </svg>
-                Publish to GitHub
-              </button>
-
-              <button onClick={exportData} className="bg-orange-500 hover:bg-orange-400 text-white px-4 py-2 rounded-full font-bold transition-all">Export JSON</button>
-              
-              <label className="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-full font-bold cursor-pointer transition-all">
-                Import JSON
-                <input type="file" onChange={importData} className="hidden" accept=".json" />
-              </label>
-            </div>
-          )}
-        </div>        
-
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 xl:gap-6">
-          {projects.map((p, i) => {
-            const activeImgIdx = cardImgIdxs[i] || 0;
-            const imgs = p.imgs || [];
-            const hasImages = imgs.length > 0;
-            const cycleNextImg = (e) => {
-              e.stopPropagation();
-              setCardImgIdxs(prev => ({ ...prev, [i]: (activeImgIdx + 1) % imgs.length }));
-            };
-            const cyclePrevImg = (e) => {
-              e.stopPropagation();
-              setCardImgIdxs(prev => ({ ...prev, [i]: (activeImgIdx - 1 + imgs.length) % imgs.length }));
-            };
-
-            return (
-              <div key={i} className={`portfolio-card ${i === 0 ? 'project-feature xl:col-span-2' : ''} p-5 md:p-6 border relative group flex flex-col justify-between`}>
-                {isEditMode && (
-                  <button 
-                    onClick={() => deleteProject(i)} 
-                    className="absolute top-3 right-3 bg-red-600 hover:bg-red-500 text-white rounded-full w-6 h-6 text-xs flex items-center justify-center font-bold shadow-md z-20"
-                  >
-                    ✕
-                  </button>
-                )}
-                
-                <div>
-                  {/* Schematic Asset Cover Frame */}
-                  <div 
-                    className={`${i === 0 ? 'h-[22rem] md:h-[28rem]' : 'h-60 md:h-64'} mb-6 relative flex items-center justify-center overflow-hidden rounded-[1.25rem] bg-[#e7e7e2] cursor-pointer group/image shadow-none border border-black/10`} 
-                    onClick={() => !isEditMode && setExpandedIdx(i)}
-                  >
-                    {hasImages ? (
-                      <>
-                        <img 
-                          src={imgs[activeImgIdx]} 
-                          className="w-full h-full object-cover transition-transform duration-500 group-hover/image:scale-105" 
-                          alt={`${p.title} media`}
-                        />
-                        {imgs.length > 1 && (
-                          <>
-                            {/* Hover Navigation Controls */}
-                            <button 
-                              onClick={cyclePrevImg} 
-                              className="absolute left-2 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white rounded-full w-8 h-8 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 font-bold border border-white/10"
-                            >
-                              &larr;
-                            </button>
-                            <button 
-                              onClick={cycleNextImg} 
-                              className="absolute right-2 top-1/2 -translate-y-1/2 bg-black/60 hover:bg-black/80 text-white rounded-full w-8 h-8 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10 font-bold border border-white/10"
-                            >
-                              &rarr;
-                            </button>
-                            
-                            {/* Index Dots */}
-                            <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5 z-10">
-                              {imgs.map((_, dotIdx) => (
-                                <div 
-                                  key={dotIdx} 
-                                  className={`w-1.5 h-1.5 rounded-full transition-all ${dotIdx === activeImgIdx ? 'bg-white scale-125 shadow-md' : 'bg-white/40'}`} 
-                                />
-                              ))}
-                            </div>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <div className="flex flex-col items-center justify-center text-center p-6 opacity-40 font-mono text-xs">
-                        <svg className="w-10 h-10 mb-2 stroke-current fill-none" viewBox="0 0 24 24" strokeWidth="1.5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15a4.5 4.5 0 004.5 4.5H18a3.75 3.75 0 001.332-7.257 3 3 0 00-3.758-3.848 5.25 5.25 0 00-10.233 2.33A4.502 4.502 0 002.25 15z" />
-                        </svg>
-                        <span>No Schematic Data</span>
-                      </div>
-                    )}
-                  </div>
-
-                  {isEditMode ? (
-                    <div className="flex flex-col gap-4">
-                      {/* Title Edit */}
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[10px] font-mono uppercase opacity-50">Project Title</label>
-                        <input 
-                          value={p.title} 
-                          onChange={(e) => updateProject(i, 'title', e.target.value)} 
-                          className="bg-white/80 border border-black/10 rounded-lg p-2 w-full text-base font-semibold text-[#171717] focus:outline-none focus:border-black/30" 
-                          placeholder="Project Title"
-                        />
-                      </div>
-                      
-                      {/* Description Edit */}
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[10px] font-mono uppercase opacity-50">Description</label>
-                        <textarea 
-                          value={p.desc} 
-                          onChange={(e) => updateProject(i, 'desc', e.target.value)} 
-                          className="bg-white/80 border border-black/10 rounded-lg p-2 w-full text-xs h-28 text-[#171717] focus:outline-none focus:border-black/30" 
-                          placeholder="Project Description"
-                        />
-                      </div>
-
-                      {/* Tags Edit */}
-                      <div className="flex flex-col gap-1">
-                        <label className="text-[10px] font-mono uppercase opacity-50">Tags (comma-separated)</label>
-                        <input 
-                          value={p.tags ? p.tags.join(', ') : ''} 
-                          onChange={(e) => updateProject(i, 'tags', e.target.value.split(',').map(s => s.trim()).filter(Boolean))} 
-                          className="bg-white/80 border border-black/10 rounded-lg p-2 w-full text-xs font-mono text-[#171717] focus:outline-none focus:border-black/30" 
-                          placeholder="SolidWorks, React, Mechanical"
-                        />
-                      </div>
-
-                      {/* Media Thumbnails Area */}
-                      <div>
-                        <label className="text-[10px] font-mono uppercase opacity-50 block mb-1">Media Assets</label>
-                        <div className="flex flex-wrap gap-2 border border-black/10 rounded-lg p-2 bg-black/[0.035]">
-                          {p.imgs?.map((img, imgIdx) => (
-                            <div key={imgIdx} className="relative w-14 h-14 group/thumb rounded-md overflow-hidden border border-white/10">
-                              <img src={img} className="w-full h-full object-cover" alt="Thumbnail" />
-                              <button 
-                                type="button"
-                                onClick={() => deleteImage(i, imgIdx)} 
-                                className="absolute -top-0.5 -right-0.5 bg-red-600 hover:bg-red-500 text-white rounded-full w-4 h-4 text-[9px] flex items-center justify-center font-bold opacity-0 group-hover/thumb:opacity-100 transition-opacity"
-                              >
-                                &times;
-                              </button>
-                            </div>
-                          ))}
-                          <button 
-                            type="button"
-                            onClick={() => triggerUpload(i)}
-                            className="w-14 h-14 border-2 border-dashed border-white/20 rounded-md flex flex-col items-center justify-center text-[10px] opacity-60 hover:opacity-100 hover:border-current transition-all"
-                          >
-                            <span className="text-sm">+</span>
-                            <span>Add</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div onClick={() => !isEditMode && setExpandedIdx(i)} className="cursor-pointer">
-                      <h3 className={`text-2xl md:text-3xl mb-3 tracking-[-0.035em] font-semibold`}>{p.title}</h3>
-                      <p className="opacity-70 text-sm leading-relaxed mb-6 line-clamp-3">{p.desc}</p>
-                    </div>
-                  )}
-                </div>
-
-                {!isEditMode && (
-                  <div>
-                    {/* Technology Tag Pills */}
-                    {p.tags && p.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mb-5">
-                        {p.tags.map((tag, tIdx) => (
-                          <span 
-                            key={tIdx} 
-                            className="text-[9px] font-mono uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/[0.04] border border-black/10 text-[#4a4a46]"
-                          >
-                            {tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    
-                    <div 
-                      onClick={() => setExpandedIdx(i)} 
-                      className="text-xs font-mono uppercase tracking-widest text-right flex justify-end items-center gap-1 opacity-55 hover:opacity-100 transition-opacity cursor-pointer"
-                    >
-                      Expand Telemetry &rarr;
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </main>
-
-      {/* PROJECT EXPANSION MODAL */}
-      {expandedIdx !== null && (
-        <div 
-          className="fixed inset-0 bg-black/85 backdrop-blur-md z-50 flex items-center justify-center p-4 md:p-6" 
-          onClick={() => setExpandedIdx(null)}
-        >
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            className={`w-full max-w-5xl p-6 md:p-10 rounded-[1.5rem] max-h-[90vh] overflow-y-auto bg-[#f7f7f4] text-[#171717] border border-black/10 shadow-2xl`} 
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex justify-between items-start mb-6 border-b border-white/10 pb-4">
-              <div>
-                <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight">{projects[expandedIdx].title}</h2>
-                {projects[expandedIdx].tags && (
-                  <div className="flex flex-wrap gap-1.5 mt-2">
-                    {projects[expandedIdx].tags.map((tag, tIdx) => (
-                      <span key={tIdx} className="text-[9px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-black/[0.04] border border-black/10 text-[#4a4a46]">{tag}</span>
-                    ))}
-                  </div>
-                )}
-              </div>
-              <button 
-                onClick={() => setExpandedIdx(null)} 
-                className="px-4 py-2 border border-white/10 bg-white/5 hover:bg-white/10 rounded-full font-mono text-xs shadow-md transition-all active:scale-95"
-              >
-                Close [ESC]
-              </button>
-            </div>
-            
-            <p className="text-sm md:text-base leading-relaxed opacity-80 mb-8 whitespace-pre-wrap font-sans">{projects[expandedIdx].desc}</p>
-            
-            {projects[expandedIdx].imgs && projects[expandedIdx].imgs.length > 0 && (
-              <div>
-                <h3 className="text-xs font-mono uppercase tracking-widest mb-4 opacity-50">Visual Assets Grid</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {projects[expandedIdx].imgs.map((img, idx) => (
-                    <motion.div 
-                      key={idx} 
-                      onClick={() => setViewingImage({ projIdx: expandedIdx, imgIdx: idx })} 
-                      className="relative h-56 md:h-64 overflow-hidden rounded-xl border border-white/10 bg-black/20 cursor-pointer shadow-md group/gallery"
-                      whileHover={{ scale: 1.01 }}
-                    >
-                      <img 
-                        src={img} 
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover/gallery:scale-105" 
-                        alt="Project detail view"
-                      />
-                      <div className="absolute inset-0 bg-black/25 opacity-0 group-hover/gallery:opacity-100 transition-opacity flex items-center justify-center">
-                        <span className="text-xs font-mono text-white bg-black/60 px-3 py-1.5 rounded-full border border-white/10">Maximize View</span>
-                      </div>
-                    </motion.div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </motion.div>
-        </div>
-      )}
-
-      {/* FULL SCREEN IMAGE CAROUSEL OVERLAY */}
-      {viewingImage && (
-        <div 
-          className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-lg flex items-center justify-center" 
-          onClick={() => setViewingImage(null)}
-        >
-          <button 
-            className="absolute top-6 right-6 text-white text-3xl font-light hover:scale-110 active:scale-95 transition-transform" 
-            onClick={() => setViewingImage(null)}
-          >
-            ✕
-          </button>
-          
-          <img 
-            src={projects[viewingImage.projIdx].imgs[viewingImage.imgIdx]} 
-            className="max-w-[90vw] max-h-[80vh] object-contain shadow-2xl rounded-lg" 
-            alt="Maximized view"
-          />
-          
-          {projects[viewingImage.projIdx].imgs.length > 1 && (
-            <div className="absolute bottom-8 flex items-center gap-6">
-              <button 
-                onClick={(e) => { e.stopPropagation(); setViewingImage(p => ({...p, imgIdx: (p.imgIdx - 1 + projects[p.projIdx].imgs.length) % projects[p.projIdx].imgs.length})) }} 
-                className="text-white px-5 py-2.5 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 shadow-md transition-all font-bold"
-              >
-                &larr; Prev
-              </button>
-              <span className="text-xs font-mono text-white/55">
-                {viewingImage.imgIdx + 1} / {projects[viewingImage.projIdx].imgs.length}
-              </span>
-              <button 
-                onClick={(e) => { e.stopPropagation(); setViewingImage(p => ({...p, imgIdx: (p.imgIdx + 1) % projects[p.projIdx].imgs.length})) }} 
-                className="text-white px-5 py-2.5 rounded-full border border-white/20 bg-white/5 hover:bg-white/10 shadow-md transition-all font-bold"
-              >
-                Next &rarr;
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* GITHUB PAT & CONFIG MODAL */}
-      {showGithubModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-[#0f1420] border border-white/10 rounded-2xl p-6 md:p-8 w-full max-w-md text-white shadow-2xl">
-            <h3 className="text-xl font-bold tracking-tight mb-2">Publish Settings Credentials</h3>
-            <p className="text-xs opacity-60 mb-6">Enter details below to allow directly committing your web catalog changes to your GitHub repository.</p>
-            
-            <form onSubmit={handleSaveGithubSettings} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase opacity-55">Personal Access Token (PAT)</label>
-                <input 
-                  required
-                  type="password"
-                  value={githubToken} 
-                  onChange={(e) => setGithubToken(e.target.value)} 
-                  className="bg-black/40 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-sky-500 font-mono" 
-                  placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxx"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase opacity-55">GitHub Username</label>
-                <input 
-                  required
-                  type="text"
-                  value={githubOwner} 
-                  onChange={(e) => setGithubOwner(e.target.value)} 
-                  className="bg-black/40 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-sky-500 font-mono" 
-                  placeholder="jimmyslimofficial"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase opacity-55">Repository Name</label>
-                <input 
-                  required
-                  type="text"
-                  value={githubRepo} 
-                  onChange={(e) => setGithubRepo(e.target.value)} 
-                  className="bg-black/40 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-sky-500 font-mono" 
-                  placeholder="portfolio-site"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1">
-                <label className="text-[10px] font-mono uppercase opacity-55">Branch</label>
-                <input 
-                  required
-                  type="text"
-                  value={githubBranch} 
-                  onChange={(e) => setGithubBranch(e.target.value)} 
-                  className="bg-black/40 border border-white/10 rounded-lg p-2.5 text-xs text-white focus:outline-none focus:border-sky-500 font-mono" 
-                  placeholder="main"
-                />
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-white/10 flex justify-end gap-2 text-xs">
-                <button 
-                  type="button" 
-                  onClick={() => setShowGithubModal(false)}
-                  className="px-4 py-2 border border-white/10 bg-white/5 hover:bg-white/10 rounded-lg font-mono transition"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit"
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-500 rounded-lg font-bold transition shadow-md"
-                >
-                  Save & Publish
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* PUBLISHING PROGRESS LOADER OVERLAY */}
       {isPublishing && (
